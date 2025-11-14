@@ -29,7 +29,7 @@
 
 #include "hb.hh"
 
-#ifdef HAVE_ICU
+#if defined(HAVE_ICU) || defined(HB_HAVE_ICU_WINDOWS)
 
 #pragma GCC diagnostic push
 
@@ -40,17 +40,134 @@
 
 #include "hb-machinery.hh"
 
+#if defined(HAVE_ICU) /* _HAVE_ICU_ */
 #include <unicode/uchar.h>
 #include <unicode/unorm2.h>
 #include <unicode/ustring.h>
 #include <unicode/utf16.h>
 #include <unicode/uversion.h>
+#elif defined(HB_HAVE_ICU_WINDOWS) && defined(_WIN32)
+#if (NTDDI_VERSION >= NTDDI_WIN10_RS3)
+#include <icu.h>
+#elif (NTDDI_VERSION >= NTDDI_WIN10_RS2)
+#include <icucommon.h>
+#include <icui18n.h>
+#else
+#error "Windows SDK does not include ICU-related header files"
+#endif
+#endif
 
 /* ICU extra semicolon, fixed since 65, https://github.com/unicode-org/icu/commit/480bec3 */
 #if U_ICU_VERSION_MAJOR_NUM < 65 && (defined(__GNUC__) || defined(__clang__))
 #define HB_ICU_EXTRA_SEMI_IGNORED
 #pragma GCC diagnostic ignored "-Wextra-semi-stmt"
 #endif
+
+struct hb_icuuc_funcs_t
+{
+  decltype (&::u_charMirror) u_charMirror;
+  decltype (&::u_countChar32) u_countChar32;
+  decltype (&::u_getCombiningClass) u_getCombiningClass;
+  decltype (&::u_getIntPropertyValue) u_getIntPropertyValue;
+  decltype (&::unorm2_composePair) unorm2_composePair;
+  decltype (&::unorm2_getNFCInstance) unorm2_getNFCInstance;
+  decltype (&::unorm2_getRawDecomposition) unorm2_getRawDecomposition;
+  decltype (&::uscript_getCode) uscript_getCode;
+  decltype (&::uscript_getScript) uscript_getScript;
+  decltype (&::uscript_getShortName) uscript_getShortName;
+#if !defined(HAVE_ICU) && defined(HB_HAVE_ICU_WINDOWS) && defined(_WIN32) /* _HAVE_ICU_ */
+  HMODULE icuuc;
+#endif
+
+  bool init ()
+  {
+#if !defined(HAVE_ICU) && defined(HB_HAVE_ICU_WINDOWS) && defined(_WIN32) /* _HAVE_ICU_ */
+    this->icuuc = LoadLibrary (TEXT ("icu.dll")); /* Windows 10 1903 */
+    if (!this->icuuc)
+      this->icuuc = LoadLibrary (TEXT ("icuuc.dll")); /* Windows 10 1703 */
+    if (!this->icuuc)
+      return false;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-function-type"
+#define DLL_SYM(MODULE, NAME) NAME = (decltype(&::NAME)) GetProcAddress(MODULE, #NAME)
+    DLL_SYM (icuuc, u_charMirror);
+    DLL_SYM (icuuc, u_countChar32);
+    DLL_SYM (icuuc, u_getCombiningClass);
+    DLL_SYM (icuuc, u_getIntPropertyValue);
+    DLL_SYM (icuuc, unorm2_composePair);
+    DLL_SYM (icuuc, unorm2_getNFCInstance);
+    DLL_SYM (icuuc, unorm2_getRawDecomposition);
+    DLL_SYM (icuuc, uscript_getCode);
+    DLL_SYM (icuuc, uscript_getScript);
+    DLL_SYM (icuuc, uscript_getShortName);
+#undef DLL_SYM
+#pragma GCC diagnostic pop
+#else
+    this->u_charMirror = &::u_charMirror;
+    this->u_countChar32 = &::u_countChar32;
+    this->u_getCombiningClass = &::u_getCombiningClass;
+    this->u_getIntPropertyValue = &::u_getIntPropertyValue;
+    this->unorm2_composePair = &::unorm2_composePair;
+    this->unorm2_getNFCInstance = &::unorm2_getNFCInstance;
+    this->unorm2_getRawDecomposition = &::unorm2_getRawDecomposition;
+    this->uscript_getCode = &::uscript_getCode;
+    this->uscript_getScript = &::uscript_getScript;
+    this->uscript_getShortName = &::uscript_getShortName;
+#endif
+    return true;
+  }
+};
+
+static inline void free_static_icuuc_funcs ();
+
+static struct hb_icuuc_funcs_lazy_loader_t : hb_lazy_loader_t<hb_icuuc_funcs_t,
+							      hb_icuuc_funcs_lazy_loader_t>
+{
+  static hb_icuuc_funcs_t *create ()
+  {
+    hb_icuuc_funcs_t *funcs = (hb_icuuc_funcs_t *) hb_calloc (1, sizeof (hb_icuuc_funcs_t));
+    if (unlikely (!funcs))
+      return nullptr;
+
+    if (!funcs->init ())
+      return nullptr;
+
+    hb_atexit (free_static_icuuc_funcs);
+
+    return funcs;
+  }
+  static void destroy (hb_icuuc_funcs_t *p)
+  {
+    hb_free ((void *) p);
+  }
+  static hb_icuuc_funcs_t *get_null ()
+  {
+    return nullptr;
+  }
+} static_icuuc_funcs;
+
+static inline
+void free_static_icuuc_funcs ()
+{
+  static_icuuc_funcs.free_instance ();
+}
+
+static hb_icuuc_funcs_t *
+hb_icuuc_get_funcs ()
+{
+  return static_icuuc_funcs.get_unconst ();
+}
+
+#define u_charMirror hb_icuuc_get_funcs()->u_charMirror
+#define u_countChar32 hb_icuuc_get_funcs()->u_countChar32
+#define u_getCombiningClass hb_icuuc_get_funcs()->u_getCombiningClass
+#define u_getIntPropertyValue hb_icuuc_get_funcs()->u_getIntPropertyValue
+#define unorm2_composePair hb_icuuc_get_funcs()->unorm2_composePair
+#define unorm2_getNFCInstance hb_icuuc_get_funcs()->unorm2_getNFCInstance
+#define unorm2_getRawDecomposition hb_icuuc_get_funcs()->unorm2_getRawDecomposition
+#define uscript_getCode	hb_icuuc_get_funcs()->uscript_getCode
+#define uscript_getScript hb_icuuc_get_funcs()->uscript_getScript
+#define uscript_getShortName hb_icuuc_get_funcs()->uscript_getShortName
 
 /**
  * SECTION:hb-icu

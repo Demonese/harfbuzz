@@ -17,6 +17,8 @@ option('freetype', type: 'feature', value: 'auto',
   description: 'Enable freetype font backend')
 option('fontations', type: 'feature', value: 'disabled',
   description: 'Enable fontations font backend')
+option('icu_windows', type: 'feature', value: 'disabled',
+  description: 'Enable ICU library unicode functions on Windows')
 option('gdi', type: 'feature', value: 'disabled',
   description: 'Enable GDI helpers and Uniscribe shaper backend on Windows')
 option('directwrite', type: 'feature', value: 'disabled',

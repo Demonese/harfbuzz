@@ -31,7 +31,16 @@
 
 #include "hb.h"
 
+#if defined(HAVE_ICU) /* _HAVE_ICU_ */
 #include <unicode/uscript.h>
+#elif defined(_WIN32)
+#if (NTDDI_VERSION >= NTDDI_WIN10_RS3)
+#include <icu.h>
+#elif (NTDDI_VERSION >= NTDDI_WIN10_RS2)
+#include <icucommon.h>
+#include <icui18n.h>
+#endif
+#endif
 
 HB_BEGIN_DECLS
 

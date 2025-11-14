@@ -134,7 +134,7 @@ hb_unicode_decompose_compatibility_nil (hb_unicode_funcs_t *ufuncs     HB_UNUSED
 #if !defined(HB_NO_UNICODE_FUNCS) && defined(HAVE_GLIB)
 #include "hb-glib.h"
 #endif
-#if !defined(HB_NO_UNICODE_FUNCS) && defined(HAVE_ICU) && defined(HAVE_ICU_BUILTIN)
+#if !defined(HB_NO_UNICODE_FUNCS) && (defined(HAVE_ICU) || defined(HB_HAVE_ICU_WINDOWS)) && defined(HAVE_ICU_BUILTIN)
 #include "hb-icu.h"
 #endif
 
@@ -155,7 +155,7 @@ hb_unicode_funcs_get_default ()
   return hb_ucd_get_unicode_funcs ();
 #elif !defined(HB_NO_UNICODE_FUNCS) && defined(HAVE_GLIB)
   return hb_glib_get_unicode_funcs ();
-#elif !defined(HB_NO_UNICODE_FUNCS) && defined(HAVE_ICU) && defined(HAVE_ICU_BUILTIN)
+#elif !defined(HB_NO_UNICODE_FUNCS) && (defined(HAVE_ICU) || defined(HB_HAVE_ICU_WINDOWS)) && defined(HAVE_ICU_BUILTIN)
   return hb_icu_get_unicode_funcs ();
 #else
 #define HB_UNICODE_FUNCS_NIL 1
@@ -279,7 +279,7 @@ hb_unicode_funcs_destroy (hb_unicode_funcs_t *ufuncs)
  * @destroy: (nullable): A callback to call when @data is not needed anymore
  * @replace: Whether to replace an existing data with the same key
  *
- * Attaches a user-data key/data pair to the specified Unicode-functions structure. 
+ * Attaches a user-data key/data pair to the specified Unicode-functions structure.
  *
  * Return value: `true` if success, `false` otherwise
  *
@@ -451,7 +451,7 @@ hb_unicode_compose (hb_unicode_funcs_t *ufuncs,
  * @a: (out): The first code point of the decomposition of @ab
  * @b: (out): The second code point of the decomposition of @ab
  *
- * Fetches the decomposition of a Unicode code point. 
+ * Fetches the decomposition of a Unicode code point.
  *
  * Calls the decomposition function of the specified
  * Unicode-functions structure @ufuncs.

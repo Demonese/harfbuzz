@@ -242,6 +242,10 @@ if icu_dep.found()
   conf.set('HAVE_ICU', 1)
 endif
 
+if get_option('icu_windows')
+  conf.set('HAVE_ICU_WINDOWS', 1)
+endif
+
 if get_option('icu_builtin')
   conf.set('HAVE_ICU_BUILTIN', 1)
 endif
@@ -439,6 +443,7 @@ build_summary = {
     {'Builtin': true,
      'Glib': conf.get('HAVE_GLIB', 0) == 1,
      'ICU': conf.get('HAVE_ICU', 0) == 1,
+     'ICU (Windows)': conf.get('HAVE_ICU_WINDOWS', 0) == 1,
     },
   'Font callbacks (the more the merrier)':
     {'Builtin' : true,
